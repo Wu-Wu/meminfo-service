@@ -1,17 +1,17 @@
 name: Build and Release
 
-# Публикация: git tag v<X.Y.Z> (совпадает с VERSION в vars.yaml) -> сборка на
-# нативных раннерах обеих арок -> мультиарх-манифест <tag> и latest в
-# ghcr.io/wu-wu/meminfo-service (пуш встроенным GITHUB_TOKEN, секреты не нужны)
-# -> GitHub release с адресами образов.
-# Требуется заранее: ghcr-пакет создаётся первым пушем под GITHUB_TOKEN.
-# Опционально (приватный registry за docker_auth): variables
-# PVTHUB_HOSTNAME/PVTHUB_USERNAME + secret PVTHUB_PASSWORD. В него publish
-# льёт только мультиарх-манифесты (<tag>/latest, исходники — ghcr arch-теги),
-# в Step Summary и release notes он не упоминается намеренно. Это best-effort:
-# сбой приватного реестра даёт ::warning::/красный шаг и не валит пайплайн.
-# PVTHUB_HOSTNAME пуст -> приватные шаги пропускаются.
-# PR собирают без публикации.
+# Publish flow: git tag v<X.Y.Z> (must match VERSION in vars.yaml) -> builds on
+# native runners for both arches -> multi-arch <tag> and latest manifests in
+# ghcr.io/wu-wu/meminfo-service (pushed with the built-in GITHUB_TOKEN, no
+# secrets needed) -> GitHub release listing the image addresses.
+# Prerequisite: the ghcr package is created by the first push under GITHUB_TOKEN.
+# Optional (private registry behind docker_auth): variables
+# PVTHUB_HOSTNAME/PVTHUB_USERNAME + secret PVTHUB_PASSWORD. publish mirrors only
+# the multi-arch manifests (<tag>/latest; the sources are the ghcr arch tags);
+# it is deliberately absent from the Step Summary and the release notes. This is
+# best-effort: a private-registry failure yields a warning/red step but does not
+# fail the pipeline. Empty PVTHUB_HOSTNAME -> private steps are skipped.
+# PRs build without publishing.
 
 on:
   push:
@@ -30,21 +30,21 @@ concurrency:
 
 env:
   IMAGE_GHCR: ghcr.io/wu-wu/meminfo-service
-  # пустой PVTHUB_HOSTNAME -> пустая строка -> приватные шаги пропускаются
+  # empty PVTHUB_HOSTNAME -> empty string -> private steps are skipped
   IMAGE_PVTHUB: ${{ vars.PVTHUB_HOSTNAME != '' && format('{0}/talos/meminfo-service', vars.PVTHUB_HOSTNAME) || '' }}
 
 jobs:
   build:
     permissions:
-      packages: write   # пуш промежуточных -amd64/-arm64 в ghcr под GITHUB_TOKEN
+      packages: write   # pushes intermediate -amd64/-arm64 images to ghcr via GITHUB_TOKEN
     strategy:
-      fail-fast: false   # падение одной арки не отменяет вторую
+      fail-fast: false   # one arch failing does not cancel the other
       matrix:
         include:
           - arch: amd64
             runner: ubuntu-24.04
           - arch: arm64
-            runner: ubuntu-24.04-arm   # нативный arm64, бесплатно для публичных репо
+            runner: ubuntu-24.04-arm   # native arm64, free for public repos
     runs-on: ${{ matrix.runner }}
     name: build (${{ matrix.arch }})
     steps:
@@ -122,8 +122,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
-          # manual dispatch = smoke-build: публикуем только sha-<12>,
-          # latest двигает исключительно релизный push-тег
+          # manual dispatch is a smoke build: only sha-<12> is published,
+          # latest moves exclusively on a release push tag
           latest=()
           if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             latest=(-t "$IMAGE_GHCR:latest")
@@ -132,7 +132,7 @@ jobs:
             -t "$IMAGE_GHCR:$TAG" "${latest[@]}" \
             "$IMAGE_GHCR:$TAG-amd64" "$IMAGE_GHCR:$TAG-arm64"
           {
-            echo "## Итог"
+            echo "## Summary"
             echo '```'
             docker buildx imagetools inspect "$IMAGE_GHCR:$TAG"
             echo '```'
@@ -141,12 +141,12 @@ jobs:
 
       - name: Publish private registry manifest (best-effort)
         if: vars.PVTHUB_HOSTNAME != ''
-        continue-on-error: true   # сбой приватного реестра не валит publish
+        continue-on-error: true   # a private-registry failure does not fail publish
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; else TAG="sha-${GITHUB_SHA::12}"; fi
-          # в приватный реестр уходят только мультиарх-манифесты; исходники —
-          # ghcr arch-теги, blobs копируются cross-registry
+          # only multi-arch manifests go to the private registry; the sources are
+          # the ghcr arch tags, blobs are copied cross-registry
           latest=()
           if [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             latest=(-t "$IMAGE_PVTHUB:latest")
@@ -169,8 +169,8 @@ jobs:
           IMAGE_GHCR: ${{ env.IMAGE_GHCR }}
         run: |
           set -euo pipefail
-          # heredoc без кавычек: $-переменные нужны, но markdown-бэктики
-          # экранируем, иначе bash выполняет их как command substitution
+          # unquoted heredoc: $-expansions are needed, so markdown backticks are
+          # escaped, otherwise bash would run them as command substitution
           cat > notes.md <<EOF
           meminfo Talos system extension \`${GITHUB_REF_NAME}\` — multi-arch amd64+arm64.
 
@@ -178,7 +178,7 @@ jobs:
           \`--system-extension-image\`):
           - GitHub Container Registry: \`${IMAGE_GHCR}:${GITHUB_REF_NAME}\`
           EOF
-          # job без checkout: gh не определит репо из git, нужен явный -R
+          # no checkout in this job: gh cannot infer the repo from git, pass -R explicitly
           if gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release edit "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --notes-file notes.md
           else

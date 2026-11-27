@@ -8,6 +8,10 @@ $ curl http://<node-ip>:1027/meminfo
 {"total":33552644096,"avail":29835171840,"used":3717472256}
 ```
 
+All values are bytes. `avail` is the kernel's `MemAvailable`; `used` is
+`total - avail`, i.e. memory unavailable without reclaiming the page cache —
+not the `used` column of `free`/`top`, which treats buffers/cache separately.
+
 The service is managed by Talos init and appears in the services list with the
 `ext-` prefix: `talosctl service ext-meminfo`, logs via
 `talosctl logs ext-meminfo`.
