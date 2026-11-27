@@ -90,3 +90,36 @@ func TestParseMeminfo(t *testing.T) {
 		})
 	}
 }
+
+func TestResolvePort(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    string
+		wantErr bool
+	}{
+		{name: "empty falls back to default", raw: "", want: defaultPort},
+		{name: "explicit port", raw: "1127", want: "1127"},
+		{name: "canonicalized", raw: "+080", want: "80"},
+		{name: "zero", raw: "0", wantErr: true},
+		{name: "negative", raw: "-1", wantErr: true},
+		{name: "out of range", raw: "65536", wantErr: true},
+		{name: "not a number", raw: "abc", wantErr: true},
+		{name: "trailing space", raw: "1027 ", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolvePort(tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("resolvePort(%q) error = %v, wantErr %v", tt.raw, err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got != tt.want {
+				t.Errorf("resolvePort(%q) = %q, want %q", tt.raw, got, tt.want)
+			}
+		})
+	}
+}

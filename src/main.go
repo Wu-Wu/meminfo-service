@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,6 +18,9 @@ import (
 	"time"
 )
 
+// defaultPort is the port the service listens on unless PORT is set.
+const defaultPort = "1027"
+
 type MemInfo struct {
 	Total int `json:"total"`
 	Avail int `json:"avail"`
@@ -24,7 +28,12 @@ type MemInfo struct {
 }
 
 func main() {
-	log.Printf("starting the meminfo service")
+	port, err := resolvePort(os.Getenv("PORT"))
+	if err != nil {
+		log.Fatalf("PORT: %s", err)
+	}
+
+	log.Printf("starting the meminfo service on :%s", port)
 	defer log.Printf("stopping the meminfo service")
 
 	done := make(chan os.Signal, 1)
@@ -34,7 +43,7 @@ func main() {
 	router.HandleFunc("GET /meminfo", meminfoHandler)
 
 	srv := &http.Server{
-		Addr:              ":1027",
+		Addr:              net.JoinHostPort("", port),
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -131,4 +140,18 @@ func parseKiB(value string) (int, error) {
 		return 0, fmt.Errorf("invalid number %q", fields[0])
 	}
 	return int(n * 1024), nil
+}
+
+// resolvePort normalizes the PORT environment variable, falling back to the
+// default port when unset; the result is canonicalized, so e.g. "+080" binds
+// port 80, not some literal variant of the input.
+func resolvePort(raw string) (string, error) {
+	if raw == "" {
+		return defaultPort, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("invalid value %q, want 1-65535", raw)
+	}
+	return strconv.Itoa(n), nil
 }

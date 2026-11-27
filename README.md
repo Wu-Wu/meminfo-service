@@ -36,6 +36,38 @@ make push REGISTRY=<your-registry>   # multi-arch build + push (requires docker 
 `TOOLS_PREFIX`) are pinned in the Makefile to the siderolabs/extensions
 release for the current Talos minor.
 
+## Changing the port
+
+The service listens on `1027` by default, overridable with the `PORT`
+environment variable. On a running cluster the port can be changed without
+rebuilding the extension image, through an `ExtensionServiceConfig` document
+in the machine config (available since Talos v1.5.0):
+
+```yaml
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: meminfo
+environment:
+  - PORT=1127
+```
+
+The `name` is the service spec name `meminfo` — the `ext-` prefix applies to
+the runtime service name only. When generating machine configs, append the
+document to the generated config files (they are multi-document YAML). To
+change a running cluster, stage and apply the patch (no reboot; the service
+is restarted with the new environment):
+
+```bash
+talosctl patch mc --nodes <node> -p @meminfo-port.yaml
+talosctl apply-config --mode=staged --nodes <node>
+curl http://<node-ip>:1127/meminfo
+```
+
+The effective port is logged at startup (`talosctl logs ext-meminfo`).
+`PORT` is a placement knob for port conflicts, not a security control: the
+endpoint is unauthenticated, so firewall rules and monitoring should target
+the port each cluster actually uses.
+
 ## Bumping toolchain pins
 
 The pinned images mirror `github.com/siderolabs/extensions`; take the values
