@@ -32,6 +32,21 @@ make push REGISTRY=<your-registry>   # multi-arch build + push (requires docker 
 `TOOLS_PREFIX`) are pinned in the Makefile to the siderolabs/extensions
 release for the current Talos minor.
 
+## Bumping toolchain pins
+
+The pinned images mirror `github.com/siderolabs/extensions`; take the values
+from the tag matching the target Talos minor (e.g. `v1.13.x`):
+
+- `TOOLS`/`TOOLS_PREFIX` (Makefile) — the Go toolchain image, taken from the
+  Makefile of that tag,
+- `extensions-validator:<sha>` (`internal/base/pkg.yaml`) — the same tag
+  pins the validator,
+- bldr — the `# syntax =` line in `Pkgfile`, the only place the version is
+  declared.
+
+After bumping, verify with `make build && make artifacts`: the bldr test step
+runs gofmt/vet/tests as part of the build.
+
 ## Release
 
 1. bump `VERSION` in `vars.yaml`,
