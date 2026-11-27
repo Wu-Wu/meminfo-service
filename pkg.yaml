@@ -24,6 +24,11 @@ steps:
         cp /pkg/meminfo.yaml /rootfs/usr/local/etc/containers/
     test:
       - |
+        cd /pkg/src
+        test -z "$(gofmt -l .)"
+        go vet ./...
+        go test ./...
+      - |
         mkdir -p /extensions-validator-rootfs
         cp -r /rootfs/ /extensions-validator-rootfs/rootfs
         cp /pkg/manifest.yaml /extensions-validator-rootfs/manifest.yaml
