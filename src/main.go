@@ -4,11 +4,15 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -27,7 +31,7 @@ func main() {
 	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
 	router := http.NewServeMux()
-	router.HandleFunc("/meminfo", meminfoHandler)
+	router.HandleFunc("GET /meminfo", meminfoHandler)
 
 	srv := &http.Server{
 		Addr:              ":1027",
@@ -52,8 +56,6 @@ func main() {
 }
 
 func meminfoHandler(w http.ResponseWriter, r *http.Request) {
-	mi := MemInfo{}
-	var foundTotal, foundAvail bool
 	f, err := os.Open("/node-meminfo")
 	if err != nil {
 		log.Printf("open /node-meminfo: %s", err)
@@ -61,23 +63,13 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		var n int
-		if nItems, _ := fmt.Sscanf(s.Text(), "MemTotal: %d kB", &n); nItems == 1 {
-			mi.Total = n * 1024
-			foundTotal = true
-		}
-		if nItems, _ := fmt.Sscanf(s.Text(), "MemAvailable: %d kB", &n); nItems == 1 {
-			mi.Avail = n * 1024
-			foundAvail = true
-		}
-	}
-	if !foundTotal || !foundAvail {
+
+	mi, err := parseMeminfo(f)
+	if err != nil {
+		log.Printf("parse /node-meminfo: %s", err)
 		http.Error(w, "cannot parse meminfo", http.StatusInternalServerError)
 		return
 	}
-	mi.Used = mi.Total - mi.Avail
 
 	jsonData, err := json.Marshal(mi)
 	if err != nil {
@@ -86,4 +78,57 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(jsonData)
+}
+
+// parseMeminfo reads a /proc/meminfo-formatted stream and returns the total,
+// available and used memory in bytes. Both MemTotal and MemAvailable are
+// required for a valid result.
+func parseMeminfo(r io.Reader) (*MemInfo, error) {
+	mi := &MemInfo{}
+	var foundTotal, foundAvail bool
+
+	s := bufio.NewScanner(r)
+	for s.Scan() {
+		if rest, ok := strings.CutPrefix(s.Text(), "MemTotal:"); ok {
+			total, err := parseKiB(rest)
+			if err != nil {
+				return nil, fmt.Errorf("MemTotal: %w", err)
+			}
+			mi.Total = total
+			foundTotal = true
+		} else if rest, ok := strings.CutPrefix(s.Text(), "MemAvailable:"); ok {
+			avail, err := parseKiB(rest)
+			if err != nil {
+				return nil, fmt.Errorf("MemAvailable: %w", err)
+			}
+			mi.Avail = avail
+			foundAvail = true
+		}
+	}
+	if err := s.Err(); err != nil {
+		return nil, err
+	}
+
+	if !foundTotal {
+		return nil, errors.New("MemTotal not found")
+	}
+	if !foundAvail {
+		return nil, errors.New("MemAvailable not found")
+	}
+	mi.Used = mi.Total - mi.Avail
+
+	return mi, nil
+}
+
+// parseKiB converts a " <n> kB" value as found in /proc/meminfo to bytes.
+func parseKiB(value string) (int, error) {
+	fields := strings.Fields(value)
+	if len(fields) != 2 || fields[1] != "kB" {
+		return 0, fmt.Errorf("unexpected value %q", value)
+	}
+	n, err := strconv.ParseUint(fields[0], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid number %q", fields[0])
+	}
+	return int(n * 1024), nil
 }
