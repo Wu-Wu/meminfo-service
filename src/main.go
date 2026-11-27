@@ -30,8 +30,9 @@ func main() {
 	router.HandleFunc("/meminfo", meminfoHandler)
 
 	srv := &http.Server{
-		Addr:    ":1027",
-		Handler: router,
+		Addr:              ":1027",
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
@@ -52,9 +53,12 @@ func main() {
 
 func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 	mi := MemInfo{}
-	f, e := os.Open("/node-meminfo")
-	if e != nil {
-		panic(e)
+	var foundTotal, foundAvail bool
+	f, err := os.Open("/node-meminfo")
+	if err != nil {
+		log.Printf("open /node-meminfo: %s", err)
+		http.Error(w, "cannot read meminfo", http.StatusServiceUnavailable)
+		return
 	}
 	defer f.Close()
 	s := bufio.NewScanner(f)
@@ -62,14 +66,18 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 		var n int
 		if nItems, _ := fmt.Sscanf(s.Text(), "MemTotal: %d kB", &n); nItems == 1 {
 			mi.Total = n * 1024
+			foundTotal = true
 		}
 		if nItems, _ := fmt.Sscanf(s.Text(), "MemAvailable: %d kB", &n); nItems == 1 {
 			mi.Avail = n * 1024
+			foundAvail = true
 		}
 	}
-	if mi.Total > 0 && mi.Avail > 0 {
-		mi.Used = mi.Total - mi.Avail
+	if !foundTotal || !foundAvail {
+		http.Error(w, "cannot parse meminfo", http.StatusInternalServerError)
+		return
 	}
+	mi.Used = mi.Total - mi.Avail
 
 	jsonData, err := json.Marshal(mi)
 	if err != nil {
