@@ -12,7 +12,7 @@ steps:
     build:
       - |
         cd /pkg/src
-        CGO_ENABLED=0 go build -o ./meminfo .
+        CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ./meminfo .
     install:
       - |
         mkdir -p /rootfs/usr/local/lib/containers/meminfo
@@ -23,6 +23,11 @@ steps:
 
         cp /pkg/meminfo.yaml /rootfs/usr/local/etc/containers/
     test:
+      - |
+        cd /pkg/src
+        test -z "$(gofmt -l .)"
+        go vet ./...
+        go test ./...
       - |
         mkdir -p /extensions-validator-rootfs
         cp -r /rootfs/ /extensions-validator-rootfs/rootfs

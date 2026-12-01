@@ -4,14 +4,22 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
+
+// defaultPort is the port the service listens on unless PORT is set.
+const defaultPort = "1027"
 
 type MemInfo struct {
 	Total int `json:"total"`
@@ -20,18 +28,24 @@ type MemInfo struct {
 }
 
 func main() {
-	log.Printf("starting the meminfo service")
+	port, err := resolvePort(os.Getenv("PORT"))
+	if err != nil {
+		log.Fatalf("PORT: %s", err)
+	}
+
+	log.Printf("starting the meminfo service on :%s", port)
 	defer log.Printf("stopping the meminfo service")
 
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
 
 	router := http.NewServeMux()
-	router.HandleFunc("/meminfo", meminfoHandler)
+	router.HandleFunc("GET /meminfo", meminfoHandler)
 
 	srv := &http.Server{
-		Addr:    ":1027",
-		Handler: router,
+		Addr:              net.JoinHostPort("", port),
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
@@ -51,24 +65,19 @@ func main() {
 }
 
 func meminfoHandler(w http.ResponseWriter, r *http.Request) {
-	mi := MemInfo{}
-	f, e := os.Open("/node-meminfo")
-	if e != nil {
-		panic(e)
+	f, err := os.Open("/node-meminfo")
+	if err != nil {
+		log.Printf("open /node-meminfo: %s", err)
+		http.Error(w, "cannot read meminfo", http.StatusServiceUnavailable)
+		return
 	}
 	defer f.Close()
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		var n int
-		if nItems, _ := fmt.Sscanf(s.Text(), "MemTotal: %d kB", &n); nItems == 1 {
-			mi.Total = n * 1024
-		}
-		if nItems, _ := fmt.Sscanf(s.Text(), "MemAvailable: %d kB", &n); nItems == 1 {
-			mi.Avail = n * 1024
-		}
-	}
-	if mi.Total > 0 && mi.Avail > 0 {
-		mi.Used = mi.Total - mi.Avail
+
+	mi, err := parseMeminfo(f)
+	if err != nil {
+		log.Printf("parse /node-meminfo: %s", err)
+		http.Error(w, "cannot parse meminfo", http.StatusInternalServerError)
+		return
 	}
 
 	jsonData, err := json.Marshal(mi)
@@ -78,4 +87,71 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(jsonData)
+}
+
+// parseMeminfo reads a /proc/meminfo-formatted stream and returns the total,
+// available and used memory in bytes. Both MemTotal and MemAvailable are
+// required for a valid result.
+func parseMeminfo(r io.Reader) (*MemInfo, error) {
+	mi := &MemInfo{}
+	var foundTotal, foundAvail bool
+
+	s := bufio.NewScanner(r)
+	for s.Scan() {
+		if rest, ok := strings.CutPrefix(s.Text(), "MemTotal:"); ok {
+			total, err := parseKiB(rest)
+			if err != nil {
+				return nil, fmt.Errorf("MemTotal: %w", err)
+			}
+			mi.Total = total
+			foundTotal = true
+		} else if rest, ok := strings.CutPrefix(s.Text(), "MemAvailable:"); ok {
+			avail, err := parseKiB(rest)
+			if err != nil {
+				return nil, fmt.Errorf("MemAvailable: %w", err)
+			}
+			mi.Avail = avail
+			foundAvail = true
+		}
+	}
+	if err := s.Err(); err != nil {
+		return nil, err
+	}
+
+	if !foundTotal {
+		return nil, errors.New("MemTotal not found")
+	}
+	if !foundAvail {
+		return nil, errors.New("MemAvailable not found")
+	}
+	mi.Used = mi.Total - mi.Avail
+
+	return mi, nil
+}
+
+// parseKiB converts a " <n> kB" value as found in /proc/meminfo to bytes.
+func parseKiB(value string) (int, error) {
+	fields := strings.Fields(value)
+	if len(fields) != 2 || fields[1] != "kB" {
+		return 0, fmt.Errorf("unexpected value %q", value)
+	}
+	n, err := strconv.ParseUint(fields[0], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid number %q", fields[0])
+	}
+	return int(n * 1024), nil
+}
+
+// resolvePort normalizes the PORT environment variable, falling back to the
+// default port when unset; the result is canonicalized, so e.g. "+080" binds
+// port 80, not some literal variant of the input.
+func resolvePort(raw string) (string, error) {
+	if raw == "" {
+		return defaultPort, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("invalid value %q, want 1-65535", raw)
+	}
+	return strconv.Itoa(n), nil
 }

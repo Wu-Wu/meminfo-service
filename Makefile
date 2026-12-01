@@ -1,7 +1,5 @@
 # Build meminfo-service Talos system extension with the bldr BuildKit frontend.
 
-BLDR_RELEASE ?= v0.6.5
-
 # toolchain images, keep in sync with the siderolabs/extensions release for the target Talos minor
 TOOLS ?= v1.13.0-16-g38b4a6e
 TOOLS_PREFIX ?= ghcr.io/siderolabs
