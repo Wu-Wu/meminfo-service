@@ -131,10 +131,18 @@ jobs:
           docker buildx imagetools create \
             -t "$IMAGE_GHCR:$TAG" "${latest[@]}" \
             "$IMAGE_GHCR:$TAG-amd64" "$IMAGE_GHCR:$TAG-arm64"
+          # ghcr can lag behind a fresh push for a few seconds, and the summary
+          # inspect must not fail a completed publish: retry, then tolerate
           {
             echo "## Summary"
             echo '```'
-            docker buildx imagetools inspect "$IMAGE_GHCR:$TAG"
+            for i in 1 2 3 4 5; do
+              if out=$(docker buildx imagetools inspect "$IMAGE_GHCR:$TAG" 2>&1); then
+                break
+              fi
+              sleep 3
+            done
+            echo "${out:-inspect unavailable after 5 attempts}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
