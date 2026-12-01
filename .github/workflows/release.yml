@@ -7,8 +7,9 @@ name: Build and Release
 # Prerequisite: the ghcr package is created by the first push under GITHUB_TOKEN.
 # Optional (private registry behind docker_auth): variables
 # PVTHUB_HOSTNAME/PVTHUB_USERNAME + secret PVTHUB_PASSWORD. publish mirrors only
-# the multi-arch manifests (<tag>/latest; the sources are the ghcr arch tags);
-# it is deliberately absent from the Step Summary and the release notes. This is
+# the multi-arch manifests (<tag>/latest; the sources are the ghcr arch tags) and
+# only for release tags: sha-<12> smoke builds never reach the private registry.
+# It is deliberately absent from the Step Summary and the release notes. This is
 # best-effort: a private-registry failure yields a warning/red step but does not
 # fail the pipeline. Empty PVTHUB_HOSTNAME -> private steps are skipped.
 # PRs build without publishing.
@@ -110,7 +111,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Login to private registry
-        if: vars.PVTHUB_HOSTNAME != ''
+        if: vars.PVTHUB_HOSTNAME != '' && github.ref_type == 'tag'
         continue-on-error: true   # best-effort
         uses: docker/login-action@v4
         with:
@@ -148,7 +149,7 @@ jobs:
         shell: bash
 
       - name: Publish private registry manifest (best-effort)
-        if: vars.PVTHUB_HOSTNAME != ''
+        if: vars.PVTHUB_HOSTNAME != '' && github.ref_type == 'tag'
         continue-on-error: true   # a private-registry failure does not fail publish
         run: |
           set -euo pipefail
