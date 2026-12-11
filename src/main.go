@@ -46,6 +46,11 @@ func main() {
 		Addr:              net.JoinHostPort("", port),
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
+		// with IdleTimeout unset, idle keep-alive connections are never
+		// closed (measured with the pinned toolchain), so clients that
+		// silently disappear leave them dangling; 90s stays comfortably
+		// above typical polling intervals
+		IdleTimeout: 90 * time.Second,
 	}
 
 	go func() {
