@@ -80,13 +80,10 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	jsonData, err := json.Marshal(mi)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write(jsonData)
+	if err := json.NewEncoder(w).Encode(mi); err != nil {
+		log.Printf("write meminfo response: %s", err)
+	}
 }
 
 // parseMeminfo reads a /proc/meminfo-formatted stream and returns the total,
