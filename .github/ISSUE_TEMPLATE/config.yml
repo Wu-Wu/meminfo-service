@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Wu-Wu/meminfo-service/blob/main/README.md
+    about: Usage, changing the port, toolchain pins, release process
+  - name: Security vulnerability
+    url: https://github.com/Wu-Wu/meminfo-service/security/advisories/new
+    about: Private vulnerability reporting, please no public issues
