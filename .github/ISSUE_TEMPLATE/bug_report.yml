@@ -1,0 +1,63 @@
+name: Bug report
+description: The extension or the service doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Before pasting logs and machine config: strip credentials, IPs and
+        private hostnames. If the problem is in Talos itself (not this
+        extension), report it upstream: https://github.com/siderolabs/talos/issues
+  - type: input
+    id: version
+    attributes:
+      label: Extension image tag and digest
+      description: the `--system-extension-image` reference, or the tag in the
+        machine config extensions list
+      placeholder: "v0.1.6 / sha256:…"
+    validations:
+      required: true
+  - type: input
+    id: talos
+    attributes:
+      label: Talos version
+      placeholder: "e.g. v1.11.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      options: [linux/amd64, linux/arm64, unsure]
+    validations:
+      required: true
+  - type: dropdown
+    id: installed
+    attributes:
+      label: How the extension got into the image
+      options:
+        - installer --system-extension-image
+        - disk image with the extension built in
+        - unsure
+  - type: textarea
+    id: repro
+    attributes:
+      label: What happened, and the shortest reproduction
+      placeholder: |
+        1. boot a node with the extension
+        2. curl http://<node-ip>:1027/meminfo
+        Expected: …  Actual: …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Service logs
+      description: "`talosctl logs ext-meminfo` (and `talosctl service ext-meminfo` status). Secrets stripped, please."
+      render: shell
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant machine config
+      description: the extension entry and any `ExtensionServiceConfig` document, with private data redacted
+      render: yaml
