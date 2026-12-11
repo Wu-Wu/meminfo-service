@@ -4,8 +4,8 @@
 TOOLS ?= v1.13.0-16-g38b4a6e
 TOOLS_PREFIX ?= ghcr.io/siderolabs
 
-REGISTRY ?= cr.v.zyxmasta.net
-REPOSITORY ?= talos
+REGISTRY ?= harbor.v.zyxmasta.net
+REPOSITORY ?= ci-meminfo
 PROJECT ?= meminfo-service
 IMAGE_GHCR ?= ghcr.io/wu-wu/$(PROJECT)
 
