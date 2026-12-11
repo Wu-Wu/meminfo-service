@@ -24,12 +24,14 @@ installer build via `--system-extension-image`.
 
 The image is a Talos system extension built with the [bldr](https://github.com/siderolabs/bldr)
 BuildKit frontend (`Pkgfile` + `pkg.yaml`). Requires Docker with buildx.
-Local builds need no registry access (beyond the public base images on ghcr):
+Local builds are for testing and inspection only — images are published solely
+by the release workflow (see [Release](#release)); publishing directly from a
+workstation is not supported. They need no registry access (beyond the public
+base images on ghcr):
 
 ```bash
 make build      # single-arch (local) image, loaded into local Docker
 make artifacts  # _out/meminfo-{amd64,arm64}.tar for inspection
-make push REGISTRY=<your-registry>   # multi-arch build + push (requires docker login)
 ```
 
 `TAG` is taken from `VERSION` in `vars.yaml`; toolchain images (`TOOLS`,

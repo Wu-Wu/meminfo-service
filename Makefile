@@ -14,7 +14,6 @@ IMAGE := $(REGISTRY)/$(REPOSITORY)/$(PROJECT):$(TAG)
 
 ARTIFACTS := _out
 TARGET := meminfo-service
-PLATFORM ?= linux/amd64,linux/arm64
 LOCAL_ARCH := $(shell uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --pretty=%ct 2>/dev/null || echo 0)
 
@@ -25,7 +24,7 @@ BUILD_ARGS = --build-arg=TOOLS=$(TOOLS) \
 COMMON_ARGS = --file=Pkgfile --target=$(TARGET) \
 	--provenance=false --sbom=false $(BUILD_ARGS)
 
-.PHONY: all build artifacts arch-build arch-push push clean
+.PHONY: all build artifacts arch-build arch-push clean
 
 all: build
 
@@ -46,10 +45,6 @@ arch-build:
 ## arch-push: single-arch image tagged $(OUT_IMAGE) pushed (CI, native runner)
 arch-push:
 	$(BUILD) --platform=linux/$(ARCH) $(COMMON_ARGS) --tag=$(OUT_IMAGE) --push .
-
-## push: multi-arch image to the private registry (requires docker login $(REGISTRY))
-push:
-	$(BUILD) --platform=$(PLATFORM) $(COMMON_ARGS) --tag=$(IMAGE) --push .
 
 clean:
 	rm -rf $(ARTIFACTS)
