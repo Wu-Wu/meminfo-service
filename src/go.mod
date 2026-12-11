@@ -1,3 +1,3 @@
 module github.com/Wu-Wu/meminfo-service
 
-go 1.22
+go 1.26

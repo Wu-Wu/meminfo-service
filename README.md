@@ -77,6 +77,8 @@ from the tag matching the target Talos minor (e.g. `v1.13.x`):
 
 - `TOOLS`/`TOOLS_PREFIX` (Makefile) — the Go toolchain image, taken from the
   Makefile of that tag,
+- the `go` directive (`src/go.mod`) — raise it to the major.minor reported by
+  `go version` inside that tools image,
 - `extensions-validator:<sha>` (`internal/base/pkg.yaml`) — the same tag
   pins the validator,
 - bldr — the `# syntax =` line in `Pkgfile`, the only place the version is
