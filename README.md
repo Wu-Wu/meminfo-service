@@ -93,10 +93,9 @@ runs gofmt/vet/tests as part of the build.
    multi-arch manifests and opens a GitHub release.
 
 CI setup (once per repo): variables `PVTHUB_HOSTNAME`/`PVTHUB_USERNAME` and
-secret `PVTHUB_PASSWORD` enable an additional best-effort mirror of the
-multi-arch manifests to a private registry behind
-[cesanta/docker_auth](https://github.com/cesanta/docker_auth) (the CI account
-needs a `pull,push` ACL for this image only). PRs build without publishing.
+secret `PVTHUB_TOKEN` enable an additional best-effort mirror of the
+multi-arch manifests to a private [Harbor](https://goharbor.io) registry.
+PRs build without publishing.
 
 ## Layout
 

@@ -5,13 +5,13 @@ name: Build and Release
 # ghcr.io/wu-wu/meminfo-service (pushed with the built-in GITHUB_TOKEN, no
 # secrets needed) -> GitHub release listing the image addresses.
 # Prerequisite: the ghcr package is created by the first push under GITHUB_TOKEN.
-# Optional (private registry behind docker_auth): variables
-# PVTHUB_HOSTNAME/PVTHUB_USERNAME + secret PVTHUB_PASSWORD. publish mirrors only
-# the multi-arch manifests (<tag>/latest; the sources are the ghcr arch tags) and
-# only for release tags: sha-<12> smoke builds never reach the private registry.
-# It is deliberately absent from the Step Summary and the release notes. This is
-# best-effort: a private-registry failure yields a warning/red step but does not
-# fail the pipeline. Empty PVTHUB_HOSTNAME -> private steps are skipped.
+# Optional (private Harbor): variables PVTHUB_HOSTNAME/PVTHUB_USERNAME +
+# secret PVTHUB_TOKEN. publish mirrors only the multi-arch manifests
+# (<tag>/latest; the sources are the ghcr arch tags) and only for release tags:
+# sha-<12> smoke builds never reach the private registry. It is deliberately
+# absent from the Step Summary and the release notes. This is best-effort: a
+# private-registry failure yields a warning/red step but does not fail the
+# pipeline. Empty PVTHUB_HOSTNAME -> private steps are skipped.
 # PRs build without publishing.
 
 on:
@@ -32,7 +32,7 @@ concurrency:
 env:
   IMAGE_GHCR: ghcr.io/wu-wu/meminfo-service
   # empty PVTHUB_HOSTNAME -> empty string -> private steps are skipped
-  IMAGE_PVTHUB: ${{ vars.PVTHUB_HOSTNAME != '' && format('{0}/talos/meminfo-service', vars.PVTHUB_HOSTNAME) || '' }}
+  IMAGE_PVTHUB: ${{ vars.PVTHUB_HOSTNAME != '' && format('{0}/ci-meminfo/meminfo-service', vars.PVTHUB_HOSTNAME) || '' }}
 
 jobs:
   build:
@@ -110,14 +110,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Login to private registry
+      - name: Login to private Harbor
         if: vars.PVTHUB_HOSTNAME != '' && github.ref_type == 'tag'
         continue-on-error: true   # best-effort
         uses: docker/login-action@v4
         with:
           registry: ${{ vars.PVTHUB_HOSTNAME }}
           username: ${{ vars.PVTHUB_USERNAME }}
-          password: ${{ secrets.PVTHUB_PASSWORD }}
+          password: ${{ secrets.PVTHUB_TOKEN }}
 
       - name: Compose multi-arch manifest
         run: |
@@ -148,7 +148,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
 
-      - name: Publish private registry manifest (best-effort)
+      - name: Publish private Harbor manifest (best-effort)
         if: vars.PVTHUB_HOSTNAME != '' && github.ref_type == 'tag'
         continue-on-error: true   # a private-registry failure does not fail publish
         run: |
