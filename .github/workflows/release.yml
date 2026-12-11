@@ -3,7 +3,8 @@ name: Build and Release
 # Publish flow: git tag v<X.Y.Z> (must match VERSION in vars.yaml) -> builds on
 # native runners for both arches -> multi-arch <tag> and latest manifests in
 # ghcr.io/wu-wu/meminfo-service (pushed with the built-in GITHUB_TOKEN, no
-# secrets needed) -> GitHub release listing the image addresses.
+# secrets needed) -> GitHub release with the image addresses and a changelog
+# since the previous release tag (the full history on the first release).
 # Prerequisite: the ghcr package is created by the first push under GITHUB_TOKEN.
 # Optional (private Harbor): variables PVTHUB_HOSTNAME/PVTHUB_USERNAME +
 # secret PVTHUB_TOKEN. publish mirrors only the multi-arch manifests
@@ -172,6 +173,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history + tags for the changelog below
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,7 +192,20 @@ jobs:
           \`--system-extension-image\`):
           - GitHub Container Registry: \`${IMAGE_GHCR}:${GITHUB_REF_NAME}\`
           EOF
-          # no checkout in this job: gh cannot infer the repo from git, pass -R explicitly
+          # changelog: commits since the previous tag reachable from this
+          # one; the full history when there is no previous tag (first release)
+          commit=$(git rev-list -n1 "${GITHUB_REF_NAME}")
+          prev=$(git tag --merged "${commit}^" | sort -V | tail -n 1 || true)
+          if [ -n "$prev" ]; then
+            printf '%s\n' "" "## Changes since \`$prev\`" "" >> notes.md
+            git log --no-merges --pretty=format:'- %s (%h)' "${prev}..${commit}" >> notes.md
+          else
+            printf '\n## Initial release\n\n' >> notes.md
+            git log --no-merges --pretty=format:'- %s (%h)' "${commit}" >> notes.md
+          fi
+          printf '\n' >> notes.md
+          # -R is passed explicitly so this keeps working regardless of the
+          # checkout state
           if gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release edit "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --notes-file notes.md
           else

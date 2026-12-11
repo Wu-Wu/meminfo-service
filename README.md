@@ -90,7 +90,8 @@ runs gofmt/vet/tests as part of the build.
 3. the release workflow (`.github/workflows/release.yml`) builds both
    architectures on native runners, publishes per-arch images to
    `ghcr.io/wu-wu/meminfo-service`, composes the `<VERSION>`/`latest`
-   multi-arch manifests and opens a GitHub release.
+   multi-arch manifests and opens a GitHub release with the image addresses
+   and a changelog since the previous tag.
 
 CI setup (once per repo): variables `PVTHUB_HOSTNAME`/`PVTHUB_USERNAME` and
 secret `PVTHUB_TOKEN` enable an additional best-effort mirror of the
