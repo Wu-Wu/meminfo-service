@@ -188,8 +188,13 @@ jobs:
           cat > notes.md <<EOF
           meminfo Talos system extension \`${GITHUB_REF_NAME}\` — multi-arch amd64+arm64.
 
-          Container image for this release (system extension, use via
-          \`--system-extension-image\`):
+          Please try out the release images and report any issues at
+          https://github.com/${GITHUB_REPOSITORY}/issues.
+
+          TL;DR: Use via \`--system-extension-image\`
+
+          ## Container images
+
           - GitHub Container Registry: \`${IMAGE_GHCR}:${GITHUB_REF_NAME}\`
           EOF
           # changelog: commits since the previous tag reachable from this
