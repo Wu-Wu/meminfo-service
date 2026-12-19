@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -33,7 +34,7 @@ func main() {
 		log.Fatalf("PORT: %s", err)
 	}
 
-	log.Printf("starting the meminfo service on :%s", port)
+	log.Printf("starting the meminfo service on :%s", port) //nolint:gosec // G706: resolvePort canonicalizes the port to a plain number (1-65535), no log injection surface
 	defer log.Printf("stopping the meminfo service")
 
 	done := make(chan os.Signal, 1)
@@ -76,7 +77,10 @@ func meminfoHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read meminfo", http.StatusServiceUnavailable)
 		return
 	}
-	defer f.Close()
+	defer func() {
+		// read-only file: the close error carries nothing actionable
+		_ = f.Close()
+	}()
 
 	mi, err := parseMeminfo(f)
 	if err != nil {
@@ -131,6 +135,10 @@ func parseMeminfo(r io.Reader) (*MemInfo, error) {
 	return mi, nil
 }
 
+// meminfoKiBMax bounds a parsed kB value so the byte result stays inside int;
+// real kernel values are many orders of magnitude below it.
+const meminfoKiBMax = math.MaxInt64 / 1024
+
 // parseKiB converts a " <n> kB" value as found in /proc/meminfo to bytes.
 func parseKiB(value string) (int, error) {
 	fields := strings.Fields(value)
@@ -141,6 +149,10 @@ func parseKiB(value string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("invalid number %q", fields[0])
 	}
+	if n > meminfoKiBMax {
+		return 0, fmt.Errorf("value %q out of range", fields[0])
+	}
+	//nolint:gosec // G115: n is bounded above, so n*1024 fits int64, and every Talos target platform is LP64 (int is 64-bit)
 	return int(n * 1024), nil
 }
 

@@ -36,7 +36,18 @@ env:
   IMAGE_PVTHUB: ${{ vars.PVTHUB_HOSTNAME != '' && format('{0}/ci-meminfo/meminfo-service', vars.PVTHUB_HOSTNAME) || '' }}
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: golangci-lint
+        # the Makefile harness runs golangci-lint in docker (config .golangci.yml)
+        run: make lint
+        shell: bash
+
   build:
+    needs: lint
     permissions:
       packages: write   # pushes intermediate -amd64/-arm64 images to ghcr via GITHUB_TOKEN
     strategy:
