@@ -4,6 +4,8 @@
 TOOLS ?= v1.13.0-16-g38b4a6e
 TOOLS_PREFIX ?= ghcr.io/siderolabs
 
+LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
+
 REGISTRY ?= harbor.v.zyxmasta.net
 REPOSITORY ?= ci-meminfo
 PROJECT ?= meminfo-service
@@ -24,7 +26,7 @@ BUILD_ARGS = --build-arg=TOOLS=$(TOOLS) \
 COMMON_ARGS = --file=Pkgfile --target=$(TARGET) \
 	--provenance=false --sbom=false $(BUILD_ARGS)
 
-.PHONY: all build artifacts arch-build arch-push clean
+.PHONY: all build artifacts arch-build arch-push lint clean
 
 all: build
 
@@ -45,6 +47,11 @@ arch-build:
 ## arch-push: single-arch image tagged $(OUT_IMAGE) pushed (CI, native runner)
 arch-push:
 	$(BUILD) --platform=linux/$(ARCH) $(COMMON_ARGS) --tag=$(OUT_IMAGE) --push .
+
+## lint: golangci-lint over src/ (config: .golangci.yml, v2 schema; the Go
+## module root is src/, the config is found by upward search from /src/src)
+lint:
+	docker run --rm -v $(PWD):/src -w /src/src $(LINT_IMAGE) golangci-lint run ./...
 
 clean:
 	rm -rf $(ARTIFACTS)

@@ -73,6 +73,11 @@ func TestParseMeminfo(t *testing.T) {
 			input:   "MemTotal: 1\nMemAvailable: 1 kB\n",
 			wantErr: true,
 		},
+		{
+			name:    "MemTotal beyond int range",
+			input:   "MemTotal: 18446744073709551615 kB\nMemAvailable: 0 kB\n",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {

@@ -23,6 +23,7 @@ Unit tests and lint without the full image build:
 ```bash
 docker run --rm -v "$PWD/src:/src" -w /src golang:1.26-alpine \
   sh -c 'gofmt -l . && go vet ./... && go test ./...'
+make lint   # golangci-lint (golangci/golangci-lint:v2.16.0 in docker, config .golangci.yml)
 ```
 
 `make build` never pushes anywhere; the default `REGISTRY`/`REPOSITORY` are
