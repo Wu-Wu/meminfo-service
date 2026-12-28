@@ -70,10 +70,16 @@ The effective port is logged at startup (`talosctl logs ext-meminfo`).
 endpoint is unauthenticated, so firewall rules and monitoring should target
 the port each cluster actually uses.
 
+Since Talos v1.15.0 an `ExtensionServiceConfig` document is applied only when
+the extension's service manifest declares a configuration dependency. This
+extension declares it (`depends: - configuration: true` in `meminfo.yaml`),
+so the mechanism above works on every supported Talos: older releases ignore
+the field, v1.15.0+ requires it.
+
 ## Bumping toolchain pins
 
 The pinned images mirror `github.com/siderolabs/extensions`; take the values
-from the tag matching the target Talos minor (e.g. `v1.13.x`):
+from the tag matching the target Talos minor (e.g. `v1.15.x`):
 
 - `TOOLS`/`TOOLS_PREFIX` (Makefile) — the Go toolchain image, taken from the
   Makefile of that tag,
