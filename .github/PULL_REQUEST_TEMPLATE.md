@@ -3,7 +3,7 @@
 
 ## Test evidence
 
-- [ ] `src/` change: `docker run --rm -v "$PWD/src:/src" -w /src golang:1.26-alpine sh -c 'gofmt -l . && go vet ./... && go test ./...'` and `make lint` pass
+- [ ] `src/` change: `docker run --rm -v "$PWD/src:/src" -w /src golang:1.27-alpine sh -c 'gofmt -l . && go vet ./... && go test ./...'` and `make lint` pass
 - [ ] touched build files (`Pkgfile`, `pkg.yaml`, `internal/base/`, Makefile): `make build && make artifacts` pass locally
 - [ ] server behavior change: handler smoke check from CONTRIBUTING.md attached
 - [ ] docs-only change: nothing above applies

@@ -21,7 +21,7 @@ make artifacts  # _out/meminfo-{amd64,arm64}.tar for inspection
 Unit tests and lint without the full image build:
 
 ```bash
-docker run --rm -v "$PWD/src:/src" -w /src golang:1.26-alpine \
+docker run --rm -v "$PWD/src:/src" -w /src golang:1.27-alpine \
   sh -c 'gofmt -l . && go vet ./... && go test ./...'
 make lint   # golangci-lint (golangci/golangci-lint:v2.16.0 in docker, config .golangci.yml)
 ```
@@ -37,7 +37,7 @@ a real container:
 
 ```bash
 docker run --rm -v "$PWD/src:/src" -w /src \
-  -v /proc/meminfo:/node-meminfo:ro golang:1.26-alpine \
+  -v /proc/meminfo:/node-meminfo:ro golang:1.27-alpine \
   sh -c 'go build -o /tmp/meminfo . ; /tmp/meminfo & sleep 1; wget -qO- localhost:1027/meminfo'
 ```
 

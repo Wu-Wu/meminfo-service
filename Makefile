@@ -1,7 +1,7 @@
 # Build meminfo-service Talos system extension with the bldr BuildKit frontend.
 
 # toolchain images, keep in sync with the siderolabs/extensions release for the target Talos minor
-TOOLS ?= v1.13.0-16-g38b4a6e
+TOOLS ?= v1.15.0
 TOOLS_PREFIX ?= ghcr.io/siderolabs
 
 LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
